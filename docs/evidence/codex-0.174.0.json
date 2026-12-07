@@ -1,0 +1,117 @@
+{
+  "observed_on": "2026-12-07",
+  "codex_version": "0.174.0",
+  "scope": "Static inspection of generated protocol schemas; no server initialized, no conversation read or changed, no model turn started.",
+  "commands": [
+    {
+      "argv": [
+        "codex",
+        "app-server",
+        "generate-json-schema",
+        "--out",
+        "<temporary-directory>/stable"
+      ],
+      "exit_code": 0
+    },
+    {
+      "argv": [
+        "codex",
+        "app-server",
+        "generate-json-schema",
+        "--out",
+        "<temporary-directory>/experimental",
+        "--experimental"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "schema_files": {
+    "without_experimental": 332,
+    "with_experimental": 487
+  },
+  "schema_hashes_sha256": {
+    "ClientRequest.json": "1ce79b3aadeb283cebc89a43883788e2d6232cbf8d983ae924c6d05e96356c14",
+    "ServerRequest.json": "6e980b6375042a4c33a9f3288270fa2d04677114ebbdf6774389a8f0f5cc1daa",
+    "ServerNotification.json": "dd20650a4616e0cf5f2609d57c2649bf0c57b2b2f492941763cd16a64275f67d",
+    "codex_app_server_protocol.v2.schemas.json": "d60a49a16685d533adca034f43a5782668c1fc67f752fd774482dd5b838adea6"
+  },
+  "required_client_methods": {
+    "initialize": true,
+    "account/read": true,
+    "account/login/start": true,
+    "model/list": true,
+    "thread/list": true,
+    "thread/read": true,
+    "thread/turns/list": true,
+    "thread/items/list": true,
+    "thread/start": true,
+    "thread/resume": true,
+    "thread/name/set": true,
+    "thread/archive": true,
+    "thread/unarchive": true,
+    "threadSection/create": true,
+    "threadSection/list": true,
+    "threadSection/update": true,
+    "threadSection/delete": true,
+    "thread/section/move": true,
+    "turn/start": true,
+    "turn/interrupt": true
+  },
+  "server_requests": [
+    "account/chatgptAuthTokens/refresh",
+    "applyPatchApproval",
+    "attestation/generate",
+    "execCommandApproval",
+    "item/commandExecution/requestApproval",
+    "item/fileChange/requestApproval",
+    "item/permissions/requestApproval",
+    "item/tool/call",
+    "item/tool/requestUserInput",
+    "mcpServer/elicitation/request"
+  ],
+  "selected_notifications": [
+    "error",
+    "item/agentMessage/delta",
+    "item/completed",
+    "item/started",
+    "serverRequest/resolved",
+    "thread/section/changed",
+    "thread/started",
+    "thread/status/changed",
+    "turn/completed",
+    "turn/started"
+  ],
+  "thread_list_params": [
+    "archived",
+    "currentAccountOnly",
+    "cursor",
+    "cwd",
+    "excludedThreadIds",
+    "includedThreadIds",
+    "limit",
+    "modelProviders",
+    "originators",
+    "searchTerm",
+    "sectionId",
+    "sortDirection",
+    "sortKey",
+    "sourceKinds",
+    "useStateDbOnly"
+  ],
+  "thread_list_default_sources": "interactive sources when sourceKinds is omitted or empty; explicitly request appServer alongside cli for the custom client",
+  "experimental_only_methods_of_interest": [
+    "thread/search",
+    "thread/search/stream",
+    "thread/searchOccurrences",
+    "thread/settings/update"
+  ],
+  "not_verified": [
+    "Runtime protocol handshake",
+    "Authentication",
+    "Thread listing and resume",
+    "Sending messages and streaming",
+    "Approval and cancellation flows",
+    "Compilation",
+    "Linux/macOS/Windows application behavior"
+  ]
+}

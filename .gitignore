@@ -1,0 +1,11 @@
+/target/
+/dist/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+
+# Estado local de pruebas; nunca incluir historiales o credenciales.
+/.local/

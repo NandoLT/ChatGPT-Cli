@@ -1,6 +1,6 @@
 # Estudio inicial de ChatGPT-Cli
 
-Fecha: 7 de diciembre de 2026. Estado: propuesta para iterar; aplicación pendiente de implementar.
+Fecha: 7 de diciembre de 2026. Este documento recoge el diseño propuesto antes de implementar. Consulta el [README](../README.md) y la [hoja de ruta](ROADMAP.md) para ver el estado de la aplicación.
 
 ## 1. Idea de producto
 

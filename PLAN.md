@@ -23,7 +23,7 @@ Crear el proyecto y estudiar una aplicación de terminal escrita en Rust, instal
 
 ## Punto de recuperación
 
-El proyecto se encuentra en `~/Projects/ChatGPT-Cli`. El repositorio y este archivo permiten retomar el trabajo. Durante el estudio no se modificaron Codex ni la configuración global, ni se instalaron herramientas. La publicación del repositorio público fue autorizada posteriormente por el usuario.
+El proyecto se encuentra en `~/Projects/ChatGPT-Cli`. El [README](README.md) explica cómo ejecutar la demostración y la [hoja de ruta](docs/ROADMAP.md) indica qué se ha verificado. El siguiente paso es conectar el flujo a Codex App Server en un directorio de prueba; sigue pendiente comprobar la TUI en macOS y Windows.
 
 ## Registro
 
@@ -77,3 +77,17 @@ El proyecto se encuentra en `~/Projects/ChatGPT-Cli`. El repositorio y este arch
 - Configurado `origin` y el seguimiento de `origin/main`; comprobado que el primer commit remoto coincide con el local.
 - La base publicada contiene los ocho archivos del estudio. Se conserva el estado de aplicación pendiente de implementar.
 - Siguiente paso: entrega 1 de `docs/ROADMAP.md`, empezando por el toolchain Rust y la TUI con organización persistente.
+
+### 2026-12-07 — Inicio de la entrega 1
+
+- Base de trabajo: `main`, commit `59cbe05`, con el árbol limpio.
+- Implementar un paquete Cargo con navegación de demostración, proyectos, fijados, búsqueda, selección y borradores en SQLite.
+- Comprobar la persistencia al reiniciar, los errores de escritura, el acceso concurrente y la restauración de la terminal con directorios de prueba. Registrar por separado las plataformas verificadas.
+
+### 2026-12-07 — Demostración verificada en Linux
+
+- Creado el paquete `chatgpt-cli` con Rust `1.95.0`, dependencias fijadas en `Cargo.lock` y SQLite incorporado. El toolchain se instaló en un directorio temporal, sin cambiar el `PATH` global ni la configuración del shell.
+- Implementadas navegación por teclado, creación de chats y proyectos, renombrado, asignación, fijados, búsqueda por título y guardado de selección y borradores. La demostración no arranca Codex.
+- En Linux x86_64 pasaron `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` (4 pruebas), `cargo build --locked` y `cargo build --release --locked`.
+- En una terminal tmux con datos temporales se crearon dos proyectos y tres chats, se recuperaron selección y borrador tras reiniciar, y se verificaron los dos accesos al mismo chat, la escritura desde dos instancias, un fallo recuperable de SQLite, el redimensionado y la restauración del terminal.
+- Pendientes: verificación nativa en macOS y Windows, CI multiplataforma e integración real con Codex.

@@ -14,16 +14,19 @@ Salida: documentos revisables; todavía no hay una aplicación instalable.
 
 ## Entrega 1 — Navegación con persistencia
 
-Crear el paquete Cargo, elegir un toolchain estable compatible y añadir Ratatui, Crossterm y almacenamiento. Usar un motor de demostración explícito, sin necesidad de credenciales.
+Paquete Cargo con Rust `1.95.0`, Ratatui, Crossterm y SQLite incorporado en la compilación. La demostración presenta conversaciones ficticias y funciona sin credenciales.
 
-- [ ] Barra lateral con Fijados, Proyectos y Chats.
-- [ ] Crear y renombrar proyectos; fijar, desfijar y asignar conversaciones de demostración.
-- [ ] Cambiar foco, seleccionar y buscar por título usando el teclado.
-- [ ] Guardar organización, selección y borrador en datos propios.
-- [ ] Adaptar la vista a terminales estrechas y restaurar el terminal al salir.
-- [ ] Compilar y ejecutar una primera versión en Linux, macOS y Windows mediante CI y comprobaciones manuales documentadas.
+- [x] Barra lateral con Fijados, Proyectos y Chats.
+- [x] Crear y renombrar proyectos; crear, fijar, desfijar y asignar conversaciones de demostración.
+- [x] Cambiar foco, seleccionar y buscar por título usando el teclado.
+- [x] Guardar organización, selección y borrador en datos propios.
+- [x] Adaptar la vista a terminales estrechas y restaurar el terminal al salir (verificado en Linux).
+- [x] Compilar y ejecutar la demostración en Linux x86_64.
+- [ ] Repetir el flujo en macOS y Windows y automatizar la matriz multiplataforma en CI.
 
 Aceptación: crear dos proyectos y tres chats, fijar uno de ellos, cerrar y reabrir. La organización y el borrador se conservan; el fijado y su entrada de proyecto abren el mismo chat. Abrir dos instancias no corrompe los metadatos. Un fallo de almacenamiento se comunica sin fingir que se guardó.
+
+Resultado observado en Linux x86_64 con tmux: flujo de aceptación superado con el binario optimizado y una base temporal, incluido pegado multilínea con Unicode, redimensionado entre 108×27 y 42×12 en ambos sentidos, bloqueo de escritura y reintento, y recuperación del modo de terminal tras `Ctrl+Q` y `Ctrl+C`. Las dos instancias pudieron escribir campos distintos en la misma base; `PRAGMA integrity_check` devolvió `ok`.
 
 ## Entrega 2 — Conversación real con Codex
 
@@ -69,13 +72,13 @@ El acceso a funcionalidades de ChatGPT como dots, memoria o su historial se estu
 
 ## Comprobaciones al implementar
 
-Comandos previstos, todavía no ejecutables aquí al no existir código ni toolchain:
+Comprobaciones del paquete:
 
 ```sh
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-cargo build --release
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --release --locked
 ```
 
 Las pruebas con más valor serán persistencia y recuperación, correspondencia entre eventos y chats, errores del protocolo, solicitudes de permiso y restauración del terminal. Ratatui ofrece un backend de pruebas para validar estados de pantalla sin depender de una terminal real; se usará cuando aporte una comprobación útil. [Fuente](https://ratatui.rs/concepts/backends/).

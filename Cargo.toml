@@ -1,0 +1,18 @@
+[package]
+name = "chatgpt-cli"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Organizador de conversaciones en la terminal"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+crossterm = "0.29"
+directories = "6"
+ratatui = { version = "0.30", default-features = false, features = ["crossterm_0_29"] }
+rusqlite = { version = "0.38", features = ["bundled"] }
+unicode-segmentation = "1.12"
+unicode-width = "0.2"
+
+[dev-dependencies]
+tempfile = "3"

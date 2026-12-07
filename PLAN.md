@@ -69,3 +69,11 @@ El proyecto se encuentra en `~/Projects/ChatGPT-Cli`. El repositorio y este arch
 - Secuencia: crear commit inicial, crear repositorio público, configurar `origin`, subir `main` y verificar visibilidad y correspondencia del commit remoto.
 - Criterios de aceptación: repositorio público accesible en la cuenta correcta, rama `main` publicada, seguimiento `origin/main` y árbol local limpio.
 - Punto de recuperación: el commit inicial conserva toda la base; cualquier error de publicación se resolverá consultando el remoto antes de repetir operaciones.
+
+### 2026-12-07 — Repositorio público publicado
+
+- Creado y publicado [NandoLT/ChatGPT-Cli](https://github.com/NandoLT/ChatGPT-Cli).
+- Verificada mediante GitHub la visibilidad `PUBLIC` y la rama predeterminada `main`.
+- Configurado `origin` y el seguimiento de `origin/main`; comprobado que el primer commit remoto coincide con el local.
+- La base publicada contiene los ocho archivos del estudio. Se conserva el estado de aplicación pendiente de implementar.
+- Siguiente paso: entrega 1 de `docs/ROADMAP.md`, empezando por el toolchain Rust y la TUI con organización persistente.

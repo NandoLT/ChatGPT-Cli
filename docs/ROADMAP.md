@@ -68,7 +68,13 @@ La prioridad se decidirá a partir del uso diario:
 - Otros motores y proveedores, manteniendo separados autenticación e historiales.
 - Soporte adicional para arquitecturas ARM64 e instaladores de gestores de paquetes.
 
-El acceso a funcionalidades de ChatGPT como dots, memoria o su historial se estudiará como integración independiente cuando haya interfaces adecuadas. No se incluye implícitamente al añadir un nuevo modelo.
+[Codex App Server](https://developers.openai.com/codex/app-server#authentication-modes) puede usar el inicio de sesión con ChatGPT gestionado por Codex; su catálogo corresponde a conversaciones de Codex. La [API de conversaciones de OpenAI](https://platform.openai.com/docs/api-reference/conversations) gestiona conversaciones de la API y tiene [facturación separada](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-api).
+
+El historial de chatgpt.com se puede consultar desde una [exportación oficial](https://help.openai.com/en/articles/7260999-how-do-i-export-my-chatgpt-history-and-data). La TUI recuerda la ruta del ZIP o JSON elegido tras una lectura correcta, lo carga al arrancar y permite actualizarlo con `Ctrl+S` o elegir otra ruta con `Ctrl+O`. Esta lectura muestra el texto de la rama activa, con un límite de 256 MiB de JSON, y no descarga ni sincroniza datos con chatgpt.com.
+
+**Requisito de sincronización automática del historial personal:** leer el historial de chatgpt.com al arrancar y bajo demanda sin pedir al usuario que exporte un archivo. Pendiente de una interfaz oficial: la [app de escritorio](https://developers.openai.com/codex/linux/linux-app) tiene un lanzador, pero no se ha encontrado un comando público para solicitar o descargar esa exportación. La exportación del historial es asíncrona y el procedimiento documentado requiere confirmación y un enlace de descarga. El importador actual solo cubre la consulta de archivos existentes.
+
+[Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) permite a aplicaciones locales de código abierto solicitar el uso del plan para peticiones compatibles. Es una opción de autenticación para conversaciones nuevas del CLI; OpenAI indica expresamente que no da acceso a las conversaciones ni al contexto de la cuenta.
 
 ## Comprobaciones al implementar
 

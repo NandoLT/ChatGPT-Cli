@@ -6,28 +6,54 @@ use crate::{
     ui::HELP,
 };
 
-pub fn handle(app: &mut App, event: Event) -> bool {
+pub enum Action {
+    Continue,
+    Quit,
+    SyncExport,
+    SetExport(PathBuf),
+}
+
+pub fn handle(app: &mut App, event: Event) -> Action {
     let key = match event {
         Event::Key(key) if key.kind != KeyEventKind::Release => key,
         Event::Paste(text) => {
-            if let Some(Dialog::Form(_, editor)) = &mut app.dialog {
+            if let Some(Dialog::Form(_, editor) | Dialog::ExportPath(editor)) = &mut app.dialog {
                 editor.insert(&text, false);
-            } else if app.dialog.is_none() && app.focus == Focus::Draft {
+            } else if app.dialog.is_none()
+                && app.focus == Focus::Draft
+                && app.active_export().is_none()
+            {
                 let result = app.edit_draft(|editor| editor.insert(&text, true));
                 report(app, result);
             }
-            return false;
+            return Action::Continue;
         }
-        _ => return false,
+        _ => return Action::Continue,
     };
     if key.modifiers == KeyModifiers::CONTROL && matches!(key.code, KeyCode::Char('q' | 'c')) {
-        return true;
+        return Action::Quit;
+    }
+    if key.modifiers == KeyModifiers::CONTROL && key.code == KeyCode::Char('s') {
+        return Action::SyncExport;
     }
 
     app.status = None;
+    if let Some(Dialog::ExportPath(editor)) = &app.dialog
+        && key.code == KeyCode::Enter
+        && key.modifiers.is_empty()
+    {
+        let text = editor.text();
+        if text.trim().is_empty() {
+            app.status = Some("Pega la ruta de un archivo ZIP o JSON.".into());
+            return Action::Continue;
+        }
+        let path = PathBuf::from(text);
+        app.dialog = None;
+        return Action::SetExport(path);
+    }
     if let Some(dialog) = app.dialog.take() {
         app.dialog = handle_dialog(app, dialog, key);
-        return false;
+        return Action::Continue;
     }
     if key.modifiers == KeyModifiers::CONTROL {
         match key.code {
@@ -38,10 +64,14 @@ pub fn handle(app: &mut App, event: Event) -> bool {
                 app.dialog = Some(Dialog::Form(Form::Project, Editor::default()));
             }
             KeyCode::Char('r') => app.open_rename(),
+            KeyCode::Char('o') => choose_export(app),
             KeyCode::Char('k') => {
                 app.dialog = Some(Dialog::Form(Form::Search, Editor::new(app.search.clone())));
             }
             KeyCode::Char('g') => app.open_assign(),
+            KeyCode::Char('f') if app.active_export().is_some() => {
+                app.status = Some("El historial de ChatGPT es de solo lectura.".into());
+            }
             KeyCode::Char('f') => {
                 let result = app.toggle_pin();
                 report(app, result);
@@ -63,6 +93,19 @@ pub fn handle(app: &mut App, event: Event) -> bool {
             }
             KeyCode::Esc if app.focus == Focus::Draft => app.focus = Focus::Sidebar,
             KeyCode::Esc => app.clear_search(),
+            KeyCode::PageUp if app.active_export().is_some() => {
+                app.history_scroll = app.history_scroll.saturating_sub(5);
+            }
+            KeyCode::PageDown if app.active_export().is_some() => {
+                app.history_scroll = app.history_scroll.saturating_add(5);
+            }
+            KeyCode::Up if app.active_export().is_some() && app.focus == Focus::Draft => {
+                app.history_scroll = app.history_scroll.saturating_sub(1);
+            }
+            KeyCode::Down if app.active_export().is_some() && app.focus == Focus::Draft => {
+                app.history_scroll = app.history_scroll.saturating_add(1);
+            }
+            _ if app.active_export().is_some() && app.focus == Focus::Draft => {}
             code if app.focus == Focus::Draft => {
                 let result = app.edit_draft(|editor| editor.key(code, true));
                 report(app, result);
@@ -76,7 +119,11 @@ pub fn handle(app: &mut App, event: Event) -> bool {
             _ => {}
         }
     }
-    false
+    Action::Continue
+}
+
+pub fn choose_export(app: &mut App) {
+    app.dialog = Some(Dialog::ExportPath(Editor::default()));
 }
 
 fn handle_dialog(app: &mut App, mut dialog: Dialog, key: KeyEvent) -> Option<Dialog> {
@@ -108,7 +155,7 @@ fn handle_dialog(app: &mut App, mut dialog: Dialog, key: KeyEvent) -> Option<Dia
                 }
             }
         }
-        Dialog::Form(_, editor) => editor.key(key.code, false),
+        Dialog::Form(_, editor) | Dialog::ExportPath(editor) => editor.key(key.code, false),
         Dialog::Assign { chat, cursor } => match key.code {
             KeyCode::Up => *cursor = cursor.saturating_sub(1),
             KeyCode::Down => *cursor = (*cursor + 1).min(app.projects.len()),
@@ -144,3 +191,4 @@ fn report(app: &mut App, result: rusqlite::Result<()>) -> bool {
         }
     }
 }
+use std::path::PathBuf;

@@ -91,3 +91,28 @@ El proyecto se encuentra en `~/Projects/ChatGPT-Cli`. El [README](README.md) exp
 - En Linux x86_64 pasaron `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` (4 pruebas), `cargo build --locked` y `cargo build --release --locked`.
 - En una terminal tmux con datos temporales se crearon dos proyectos y tres chats, se recuperaron selección y borrador tras reiniciar, y se verificaron los dos accesos al mismo chat, la escritura desde dos instancias, un fallo recuperable de SQLite, el redimensionado y la restauración del terminal.
 - Pendientes: verificación nativa en macOS y Windows, CI multiplataforma e integración real con Codex.
+
+### 2026-12-07 — Roles e iconos en la TUI
+
+- Distinguir los mensajes del usuario y del asistente por icono y alineación, y dar un icono a cada sección de la barra lateral.
+- Contrastar qué datos se pueden obtener con la sesión de Codex y qué opciones documentadas existen para el historial de ChatGPT.
+- Implementados los iconos y la alineación por rol. Comprobados en Linux x86_64 con tmux, a 108 y 42 columnas, junto con el flujo de navegación y persistencia. Pasaron el formato, Clippy y las cuatro pruebas del paquete.
+- La documentación oficial confirma el inicio de sesión gestionado por Codex para sus conversaciones. Para chatgpt.com se ha localizado la exportación de historial, no una API pública de sincronización del catálogo, fijados y proyectos. La integración depende de qué origen se priorice.
+
+### 2026-12-07 — Actualización local del historial de ChatGPT
+
+- Leer la exportación descargada al abrir la TUI y con `Ctrl+S`, mostrando el progreso y el resultado sin bloquear el teclado.
+- Presentar los chats exportados en una sección de solo lectura y conservar la vista anterior si falla la lectura. El arranque y el atajo usan la misma ruta; la solicitud y descarga del archivo siguen gestionándose en ChatGPT.
+- En Linux x86_64 pasaron el formato, Clippy, seis pruebas y la compilación optimizada. En tmux con archivos de prueba se verificaron la carga automática, el aviso, el atajo, el ZIP con partes JSON, un JSON independiente, la búsqueda, el desplazamiento del historial y la conservación de la vista ante un archivo dañado. No se usaron exportaciones personales.
+
+### 2026-12-07 — Recuperar la ruta de exportación al reiniciar
+
+- Recordar en SQLite la ruta de una exportación leída correctamente. Si no hay una configurada, ofrecer un diálogo desde `Ctrl+S`; permitir cambiar la ruta con `Ctrl+O`.
+- Comprobar la migración de bases existentes y el arranque sin `--chatgpt-export` después de configurar el archivo.
+- En Linux x86_64 pasaron formato, Clippy, siete pruebas y la compilación optimizada. En tmux se verificó que el binario recuerda una ruta con espacios al reiniciar, abre el historial directamente, actualiza el archivo con `Ctrl+S` y conserva la ruta anterior tras intentar cambiarla por un archivo inexistente.
+
+### 2026-12-08 — Requisito de exportación automática
+
+- El usuario necesita consultar su historial personal de ChatGPT sin generar ni descargar manualmente un ZIP. La lectura local al arrancar y `Ctrl+S` son insuficientes para ese objetivo.
+- Revisada la documentación oficial de exportación, de la app de escritorio y de Sign in with ChatGPT. No se ha encontrado una interfaz pública para ordenar desde el CLI una exportación personal. Sign in with ChatGPT autoriza peticiones compatibles con el plan, pero excluye el historial de la cuenta.
+- La sincronización automática del historial personal queda bloqueada por la disponibilidad de una interfaz oficial; no se ha añadido una tarea programada.

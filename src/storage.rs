@@ -60,13 +60,19 @@ impl Store {
                 INSERT INTO ui_state (id, selected_chat_id) VALUES (1, 1);
                 PRAGMA user_version = 1;",
             )?,
-            1 => {}
+            1 | 2 => {}
             _ => {
                 return Err(io::Error::other(format!(
                     "Versión de la base de datos no compatible: {version}."
                 ))
                 .into());
             }
+        }
+        if version < 2 {
+            transaction.execute_batch(
+                "ALTER TABLE ui_state ADD COLUMN export_path TEXT;
+                 PRAGMA user_version = 2;",
+            )?;
         }
         transaction.commit()?;
         Ok(Self(connection))
@@ -106,6 +112,19 @@ impl Store {
             [],
             |row| row.get(0),
         )
+    }
+
+    pub fn export_path(&self) -> Result<Option<String>> {
+        self.0
+            .query_row("SELECT export_path FROM ui_state WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+    }
+
+    pub fn save_export_path(&self, path: &str) -> Result<()> {
+        self.0
+            .execute("UPDATE ui_state SET export_path = ?1 WHERE id = 1", [path])?;
+        Ok(())
     }
 
     pub fn select_chat(&self, id: Id) -> Result<()> {
@@ -173,6 +192,43 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remembers_an_export_path_after_migrating_an_existing_database() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("demo.sqlite3");
+        let mut original = Store::open(&path).unwrap();
+        let chat = original.create_chat("Chat anterior").unwrap();
+        original.save_draft(chat, "Borrador anterior").unwrap();
+        original
+            .0
+            .execute_batch(
+                "ALTER TABLE ui_state DROP COLUMN export_path;
+             PRAGMA user_version = 1;",
+            )
+            .unwrap();
+        drop(original);
+
+        let migrated = Store::open(&path).unwrap();
+        assert_eq!(migrated.selected_chat().unwrap(), Some(chat));
+        assert_eq!(
+            migrated.chats().unwrap().last().unwrap().draft,
+            "Borrador anterior"
+        );
+        assert_eq!(migrated.export_path().unwrap(), None);
+        migrated
+            .save_export_path("/datos/Exportación de ChatGPT.zip")
+            .unwrap();
+        drop(migrated);
+        assert_eq!(
+            Store::open(&path)
+                .unwrap()
+                .export_path()
+                .unwrap()
+                .as_deref(),
+            Some("/datos/Exportación de ChatGPT.zip"),
+        );
+    }
 
     #[test]
     fn independent_connections_only_change_the_target_fields() {

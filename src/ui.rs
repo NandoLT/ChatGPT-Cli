@@ -1,13 +1,13 @@
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout, Rect},
+    layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::Line,
     widgets::{Block, Clear, List, ListItem, ListState, Paragraph, Wrap},
 };
 
 use crate::{
-    app::{App, ChatPlace, Dialog, Focus, Form, Row},
+    app::{App, ChatPlace, Dialog, Focus, Form, Message, Row, Section},
     editor::Editor,
 };
 
@@ -21,17 +21,17 @@ pub const HELP: &str = "↑/↓  Moverse por la lista\n\
                     Ctrl+F  Fijar o desfijar el chat abierto\n\
                     Ctrl+G  Asignar el chat abierto a un proyecto\n\
                     Ctrl+K  Buscar por título\n\
+                    Ctrl+S  Actualizar el historial exportado de ChatGPT\n\
+                    Ctrl+O  Elegir la exportación de ChatGPT (ZIP o JSON)\n\
+                    Re Pág / Av Pág  Desplazar el historial exportado\n\
                     Esc  Cerrar diálogo, volver a la lista o borrar filtro\n\
                     Borrador: Enter añade una línea; ←/→, Inicio y Fin mueven el cursor\n\
                     Ctrl+Q / Ctrl+C  Salir";
 
-pub fn draw(frame: &mut Frame, app: &App, list_state: &mut ListState) {
+pub fn draw(frame: &mut Frame, app: &mut App, list_state: &mut ListState, syncing: bool) {
     let area = frame.area();
-    let footer_height = if app.status.is_some() && area.width < 60 {
-        3
-    } else {
-        2
-    };
+    let has_status = syncing || app.status.is_some();
+    let footer_height = if has_status && area.width < 60 { 3 } else { 2 };
     let [header, body, footer] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(1),
@@ -39,8 +39,13 @@ pub fn draw(frame: &mut Frame, app: &App, list_state: &mut ListState) {
     ])
     .areas(area);
 
+    let title = if app.active_export().is_some() {
+        " ChatGPT-Cli · Historial de ChatGPT"
+    } else {
+        " ChatGPT-Cli · Demostración"
+    };
     frame.render_widget(
-        Paragraph::new(" ChatGPT-Cli · Demostración").style(Style::new().fg(ACCENT).bold()),
+        Paragraph::new(title).style(Style::new().fg(ACCENT).bold()),
         header,
     );
     if area.width >= 68 {
@@ -56,12 +61,16 @@ pub fn draw(frame: &mut Frame, app: &App, list_state: &mut ListState) {
     }
 
     let shortcuts = if area.width >= 80 {
-        "Tab · Cambiar foco   Ctrl+N · Chat   Ctrl+P · Proyecto   Ctrl+K · Buscar   F1 · Ayuda   Ctrl+Q · Salir"
+        "Tab · Cambiar foco   Ctrl+N · Chat   Ctrl+P · Proyecto   Ctrl+K · Buscar   Ctrl+S · Actualizar   F1 · Ayuda   Ctrl+Q · Salir"
     } else {
-        "Tab · Cambiar foco   F1 · Ayuda   Ctrl+Q · Salir"
+        "Tab · Cambiar foco   Ctrl+S · Actualizar   F1 · Ayuda   Ctrl+Q · Salir"
     };
-    let footer_text = app.status.as_deref().unwrap_or(shortcuts);
-    let style = if app.status.is_some() {
+    let footer_text = if syncing {
+        "Sincronizando datos…"
+    } else {
+        app.status.as_deref().unwrap_or(shortcuts)
+    };
+    let style = if has_status {
         Style::new().fg(Color::Yellow)
     } else {
         Style::new().add_modifier(Modifier::DIM)
@@ -85,7 +94,15 @@ fn sidebar(frame: &mut Frame, app: &App, area: Rect, state: &mut ListState) {
     };
     let rows = app.rows();
     let items = rows.iter().map(|row| match *row {
-        Row::Heading(text) => ListItem::new(text).style(Style::new().fg(ACCENT).bold()),
+        Row::Heading(section) => {
+            let label = match section {
+                Section::Pinned => "📌 FIJADOS",
+                Section::Projects => "📁 PROYECTOS",
+                Section::Chats => "💬 CHATS",
+                Section::Export => "📥 HISTORIAL DE CHATGPT",
+            };
+            ListItem::new(label).style(Style::new().fg(ACCENT).bold())
+        }
         Row::Project(id) => {
             ListItem::new(format!("▸ {}", app.project(id).name)).style(Style::new().bold())
         }
@@ -96,15 +113,24 @@ fn sidebar(frame: &mut Frame, app: &App, area: Rect, state: &mut ListState) {
             } else {
                 ""
             };
-            let style = if app
-                .selected_chat()
-                .is_some_and(|selected| selected.id == id)
+            let style = if app.active_export().is_none()
+                && app
+                    .selected_chat()
+                    .is_some_and(|selected| selected.id == id)
             {
                 Style::new().fg(ACCENT)
             } else {
                 Style::new()
             };
             ListItem::new(format!("{indent}{}", chat.title)).style(style)
+        }
+        Row::Export(index) => {
+            let style = if app.active_export() == Some(index) {
+                Style::new().fg(ACCENT)
+            } else {
+                Style::new()
+            };
+            ListItem::new(app.export_chat(index).title.as_str()).style(style)
         }
     });
     state.select(
@@ -134,7 +160,32 @@ fn sidebar(frame: &mut Frame, app: &App, area: Rect, state: &mut ListState) {
     }
 }
 
-fn conversation(frame: &mut Frame, app: &App, area: Rect) {
+fn conversation(frame: &mut Frame, app: &mut App, area: Rect) {
+    if let Some(index) = app.active_export() {
+        let chat = app.export_chat(index);
+        let block = panel(format!(" {} ", chat.title), app.focus == Focus::Draft);
+        let body = block.inner(area);
+        let mut history = vec![
+            Line::from("ChatGPT · Solo lectura · Re Pág / Av Pág"),
+            Line::default(),
+        ];
+        append_messages(
+            &mut history,
+            chat.transcript(),
+            "No hay mensajes de texto visibles.",
+        );
+        let paragraph = Paragraph::new(history).wrap(Wrap { trim: false });
+        if !body.is_empty() {
+            let limit = paragraph
+                .line_count(body.width)
+                .saturating_sub(usize::from(body.height));
+            let scroll = usize::from(app.history_scroll).min(limit) as u16;
+            frame.render_widget(paragraph.scroll((scroll, 0)), body);
+            app.history_scroll = scroll;
+        }
+        frame.render_widget(block, area);
+        return;
+    }
     let Some(chat) = app.selected_chat() else {
         frame.render_widget(Paragraph::new("Abre un chat o crea uno con Ctrl+N."), area);
         return;
@@ -150,7 +201,12 @@ fn conversation(frame: &mut Frame, app: &App, area: Rect) {
     let project = chat
         .project
         .map_or("Sin proyecto", |id| app.project(id).name.as_str());
-    let history = format!("Proyecto: {project}\n\n{}", app.transcript());
+    let mut history = vec![Line::from(format!("Proyecto: {project}")), Line::default()];
+    append_messages(
+        &mut history,
+        app.transcript().iter().copied(),
+        "Todavía no hay mensajes. Puedes guardar un borrador en este chat de demostración.",
+    );
     frame.render_widget(
         Paragraph::new(history)
             .block(panel(format!(" {} ", chat.title), false))
@@ -164,6 +220,33 @@ fn conversation(frame: &mut Frame, app: &App, area: Rect) {
     render_editor(frame, &app.draft, inner, active && app.dialog.is_none());
 }
 
+fn append_messages<'a>(
+    history: &mut Vec<Line<'a>>,
+    messages: impl Iterator<Item = Message<'a>>,
+    empty: &'static str,
+) {
+    let mut messages = messages.peekable();
+    if messages.peek().is_none() {
+        history.push(Line::from(empty));
+    }
+    for message in messages {
+        let (label, text, alignment, color) = match message {
+            Message::User(text) => ("🧑 Tú", text, Alignment::Left, ACCENT),
+            Message::Assistant(text) => ("Asistente 🤖", text, Alignment::Right, Color::Green),
+        };
+        history.push(
+            Line::from(label)
+                .style(Style::new().fg(color).bold())
+                .alignment(alignment),
+        );
+        history.extend(
+            text.lines()
+                .map(|line| Line::from(line).alignment(alignment)),
+        );
+        history.push(Line::default());
+    }
+}
+
 fn overlay(frame: &mut Frame, app: &App, dialog: &Dialog, body: Rect) {
     let (title, height) = match dialog {
         Dialog::Form(form, _) => (
@@ -175,6 +258,7 @@ fn overlay(frame: &mut Frame, app: &App, dialog: &Dialog, body: Rect) {
             },
             6,
         ),
+        Dialog::ExportPath(_) => (" Ruta de la exportación de ChatGPT (ZIP o JSON) ", 6),
         Dialog::Assign { .. } => (
             " Asignar chat ",
             app.projects.len().saturating_add(4).min(16) as u16,
@@ -199,7 +283,7 @@ fn overlay(frame: &mut Frame, app: &App, dialog: &Dialog, body: Rect) {
     let [content, hint] =
         Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(inner);
     let hint_text = match dialog {
-        Dialog::Form(_, editor) => {
+        Dialog::Form(_, editor) | Dialog::ExportPath(editor) => {
             render_editor(frame, editor, content, true);
             "Enter · Confirmar   Esc · Cancelar"
         }

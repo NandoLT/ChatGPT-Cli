@@ -1,8 +1,9 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, error::Error, io, path::Path};
 
 use crate::{
     demo,
     editor::Editor,
+    export::ExportChat,
     storage::{Chat, Id, Project, Store},
 };
 
@@ -14,9 +15,24 @@ pub enum Focus {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Row {
-    Heading(&'static str),
+    Heading(Section),
     Project(Id),
     Chat(Id, ChatPlace),
+    Export(usize),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Section {
+    Pinned,
+    Projects,
+    Chats,
+    Export,
+}
+
+#[derive(Clone, Copy)]
+pub enum Message<'a> {
+    User(&'a str),
+    Assistant(&'a str),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -36,6 +52,7 @@ pub enum Form {
 
 pub enum Dialog {
     Form(Form, Editor),
+    ExportPath(Editor),
     Assign { chat: Id, cursor: usize },
     Help { first: usize },
 }
@@ -45,6 +62,9 @@ pub struct App {
     pub projects: Vec<Project>,
     chats: Vec<Chat>,
     selected: Option<Id>,
+    exported: Vec<ExportChat>,
+    active_export: Option<usize>,
+    pub history_scroll: u16,
     pub sidebar: Option<Row>,
     pub focus: Focus,
     pub draft: Editor,
@@ -65,6 +85,9 @@ impl App {
             projects,
             chats,
             selected,
+            exported: Vec::new(),
+            active_export: None,
+            history_scroll: 0,
             sidebar: None,
             focus: Focus::Sidebar,
             draft: Editor::default(),
@@ -93,8 +116,61 @@ impl App {
         self.selected.map(|id| self.chat(id))
     }
 
-    pub fn transcript(&self) -> &str {
+    pub fn transcript(&self) -> &[Message<'_>] {
         demo::transcript(self.selected_chat().and_then(|chat| chat.demo))
+    }
+
+    pub fn export_chat(&self, index: usize) -> &ExportChat {
+        &self.exported[index]
+    }
+
+    pub fn active_export(&self) -> Option<usize> {
+        self.active_export
+    }
+
+    pub fn export_path(&self) -> rusqlite::Result<Option<String>> {
+        self.store.export_path()
+    }
+
+    pub fn save_export_path(&self, path: &Path) -> Result<(), Box<dyn Error>> {
+        let path = path.to_str().ok_or_else(|| {
+            io::Error::other("la ruta contiene caracteres que no se pueden guardar")
+        })?;
+        Ok(self.store.save_export_path(path)?)
+    }
+
+    pub fn show_latest_export(&mut self) {
+        if self.active_export.is_none() && !self.exported.is_empty() {
+            self.search.clear();
+            self.active_export = Some(0);
+            self.sidebar = Some(Row::Export(0));
+            self.history_scroll = 0;
+        }
+    }
+
+    pub fn replace_export(&mut self, chats: Vec<ExportChat>) {
+        let move_index = |index: usize| {
+            chats
+                .iter()
+                .position(|chat| chat.id == self.exported[index].id)
+        };
+        let active = self.active_export.and_then(move_index);
+        if let Some(Row::Export(index)) = self.sidebar {
+            let query = self.search.to_lowercase();
+            self.sidebar = move_index(index)
+                .filter(|&index| {
+                    query.is_empty() || chats[index].title.to_lowercase().contains(&query)
+                })
+                .map(Row::Export);
+        }
+        self.exported = chats;
+        if self.active_export.is_some() && active.is_none() {
+            self.history_scroll = 0;
+        }
+        self.active_export = active;
+        if self.sidebar.is_none() {
+            self.reset_sidebar();
+        }
     }
 
     pub fn project(&self, id: Id) -> &Project {
@@ -107,7 +183,7 @@ impl App {
 
     pub fn rows(&self) -> Vec<Row> {
         let query = self.search.to_lowercase();
-        let mut rows = vec![Row::Heading("FIJADOS")];
+        let mut rows = vec![Row::Heading(Section::Pinned)];
         let mut by_project: HashMap<Id, Vec<Id>> = HashMap::new();
         let mut unassigned = Vec::new();
         for chat in &self.chats {
@@ -122,7 +198,7 @@ impl App {
                 None => unassigned.push(chat.id),
             }
         }
-        rows.push(Row::Heading("PROYECTOS"));
+        rows.push(Row::Heading(Section::Projects));
         for project in &self.projects {
             let chats = by_project.remove(&project.id);
             if query.is_empty() || chats.is_some() {
@@ -136,12 +212,24 @@ impl App {
                 );
             }
         }
-        rows.push(Row::Heading("CHATS"));
+        rows.push(Row::Heading(Section::Chats));
         rows.extend(
             unassigned
                 .into_iter()
                 .map(|id| Row::Chat(id, ChatPlace::Unassigned)),
         );
+        if !self.exported.is_empty() {
+            rows.push(Row::Heading(Section::Export));
+            rows.extend(
+                self.exported
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, chat)| {
+                        (query.is_empty() || chat.title.to_lowercase().contains(&query))
+                            .then_some(Row::Export(index))
+                    }),
+            );
+        }
         rows
     }
 
@@ -165,18 +253,35 @@ impl App {
 
     fn reset_sidebar(&mut self) {
         let rows = self.rows();
-        self.sidebar = rows.iter().copied().find(|row| {
-            matches!(row, Row::Chat(id, place) if Some(*id) == self.selected && *place != ChatPlace::Pinned)
-        }).or_else(|| rows.into_iter().find(|row| row.selectable()));
+        self.sidebar = rows
+            .iter()
+            .copied()
+            .find(|row| match row {
+                Row::Export(index) => self.active_export == Some(*index),
+                Row::Chat(id, place) => {
+                    self.active_export.is_none()
+                        && Some(*id) == self.selected
+                        && *place != ChatPlace::Pinned
+                }
+                _ => false,
+            })
+            .or_else(|| rows.into_iter().find(|row| row.selectable()));
     }
 
     pub fn open_sidebar_chat(&mut self) -> rusqlite::Result<()> {
         if let Some(Row::Chat(id, _)) = self.sidebar {
             self.store.select_chat(id)?;
+            self.active_export = None;
             if self.selected != Some(id) {
                 self.selected = Some(id);
                 self.draft = Editor::new(self.chat(id).draft.clone());
             }
+        }
+        if let Some(Row::Export(index)) = self.sidebar {
+            if self.active_export != Some(index) {
+                self.history_scroll = 0;
+            }
+            self.active_export = Some(index);
         }
         Ok(())
     }
@@ -191,6 +296,10 @@ impl App {
     }
 
     pub fn open_assign(&mut self) {
+        if self.active_export.is_some() {
+            self.status = Some("El historial de ChatGPT es de solo lectura.".into());
+            return;
+        }
         if let Some(chat) = self.selected_chat() {
             let cursor = self
                 .projects
@@ -241,6 +350,7 @@ impl App {
                     demo: None,
                 });
                 self.selected = Some(id);
+                self.active_export = None;
                 self.draft = Editor::default();
                 self.search.clear();
                 self.sidebar = Some(Row::Chat(id, ChatPlace::Unassigned));

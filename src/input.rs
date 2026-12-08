@@ -127,7 +127,7 @@ pub fn choose_export(app: &mut App) {
 }
 
 fn handle_dialog(app: &mut App, mut dialog: Dialog, key: KeyEvent) -> Option<Dialog> {
-    if key.code == KeyCode::Esc {
+    if key.code == KeyCode::Esc && !matches!(dialog, Dialog::Welcome { .. }) {
         return None;
     }
     if key
@@ -138,6 +138,17 @@ fn handle_dialog(app: &mut App, mut dialog: Dialog, key: KeyEvent) -> Option<Dia
         return Some(dialog);
     }
     match &mut dialog {
+        Dialog::Welcome { scroll } => match key.code {
+            KeyCode::Enter | KeyCode::Esc => {
+                let result = app.dismiss_welcome();
+                if report(app, result) {
+                    return None;
+                }
+            }
+            KeyCode::Up => *scroll = scroll.saturating_sub(1),
+            KeyCode::Down => *scroll = scroll.saturating_add(1),
+            _ => {}
+        },
         Dialog::Help { first } => match key.code {
             KeyCode::Enter | KeyCode::F(1) => return None,
             KeyCode::Up => *first = first.saturating_sub(1),

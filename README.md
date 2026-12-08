@@ -14,6 +14,8 @@ cargo run --locked
 
 Se abre en tu terminal con tres chats de ejemplo. La barra lateral distingue Fijados, Proyectos y Chats con iconos. En la conversación, tus mensajes aparecen a la izquierda y los del asistente a la derecha.
 
+La bienvenida del primer arranque explica cómo consultar el historial desde la terminal. Pulsa `Enter` o `Esc` para continuar.
+
 Puedes crear chats y proyectos, agruparlos, fijarlos y guardar borradores. Todo se guarda en `demo.sqlite3` en el directorio de datos de la aplicación. Para probar con datos separados, indica otro directorio: `cargo run --locked -- --data-dir .local/demo`.
 
 | Teclas | Acción |

@@ -55,6 +55,7 @@ pub enum Dialog {
     ExportPath(Editor),
     Assign { chat: Id, cursor: usize },
     Help { first: usize },
+    Welcome { scroll: u16 },
 }
 
 pub struct App {
@@ -80,6 +81,7 @@ impl App {
         let selected = store.selected_chat()?;
         let chats = store.chats()?;
         let projects = store.projects()?;
+        let dialog = (!store.welcome_seen()?).then_some(Dialog::Welcome { scroll: 0 });
         let mut app = Self {
             store,
             projects,
@@ -92,7 +94,7 @@ impl App {
             focus: Focus::Sidebar,
             draft: Editor::default(),
             search: String::new(),
-            dialog: None,
+            dialog,
             status: None,
         };
         if let Some(chat) = app.selected_chat() {
@@ -130,6 +132,10 @@ impl App {
 
     pub fn export_path(&self) -> rusqlite::Result<Option<String>> {
         self.store.export_path()
+    }
+
+    pub fn dismiss_welcome(&self) -> rusqlite::Result<()> {
+        self.store.mark_welcome_seen()
     }
 
     pub fn save_export_path(&self, path: &Path) -> Result<(), Box<dyn Error>> {

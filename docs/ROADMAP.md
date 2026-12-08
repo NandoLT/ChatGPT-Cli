@@ -76,6 +76,15 @@ El historial de chatgpt.com se puede consultar desde una [exportación oficial](
 
 [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) permite a aplicaciones locales de código abierto solicitar el uso del plan para peticiones compatibles. Es una opción de autenticación para conversaciones nuevas del CLI; OpenAI indica expresamente que no da acceso a las conversaciones ni al contexto de la cuenta.
 
+Revisión de herramientas comunitarias (código y documentación, sin iniciar sesión):
+
+| Herramienta | Salida y límites observados |
+| --- | --- |
+| [brianjlacy/export-chatgpt](https://github.com/brianjlacy/export-chatgpt) (`4cfc3f235a`) | Un JSON por chat, índice general y de proyectos, e índices de chats por proyecto. Conserva el progreso de descarga, pero si caduca la sesión requiere credenciales nuevas. |
+| [netr0m/chatgpt-exporter](https://github.com/netr0m/chatgpt-exporter) (`46e7562a0c`) | Un JSON por chat, carpetas por proyecto y `projects.json`. Escribe los chats usando el título como nombre de archivo. |
+
+El lector actual espera una lista de conversaciones en un JSON o dentro de un ZIP. Para admitir estos formatos, conviene probar primero con archivos sintéticos y usar los identificadores de chat y proyecto de los índices cuando estén disponibles. No se ha comprobado que los índices conserven los fijados. Ambos exportadores dependen de interfaces privadas y de credenciales de la sesión web; la revisión no demuestra que funcionen con una cuenta real ni que puedan operar sin intervención cuando caduque la sesión.
+
 ## Comprobaciones al implementar
 
 Comprobaciones del paquete:

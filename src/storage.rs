@@ -60,7 +60,7 @@ impl Store {
                 INSERT INTO ui_state (id, selected_chat_id) VALUES (1, 1);
                 PRAGMA user_version = 1;",
             )?,
-            1 | 2 => {}
+            1..=3 => {}
             _ => {
                 return Err(io::Error::other(format!(
                     "Versión de la base de datos no compatible: {version}."
@@ -72,6 +72,12 @@ impl Store {
             transaction.execute_batch(
                 "ALTER TABLE ui_state ADD COLUMN export_path TEXT;
                  PRAGMA user_version = 2;",
+            )?;
+        }
+        if version < 3 {
+            transaction.execute_batch(
+                "ALTER TABLE ui_state ADD COLUMN welcome_seen INTEGER NOT NULL DEFAULT 0;
+                 PRAGMA user_version = 3;",
             )?;
         }
         transaction.commit()?;
@@ -124,6 +130,20 @@ impl Store {
     pub fn save_export_path(&self, path: &str) -> Result<()> {
         self.0
             .execute("UPDATE ui_state SET export_path = ?1 WHERE id = 1", [path])?;
+        Ok(())
+    }
+
+    pub fn welcome_seen(&self) -> Result<bool> {
+        self.0.query_row(
+            "SELECT welcome_seen FROM ui_state WHERE id = 1",
+            [],
+            |row| row.get(0),
+        )
+    }
+
+    pub fn mark_welcome_seen(&self) -> Result<()> {
+        self.0
+            .execute("UPDATE ui_state SET welcome_seen = 1 WHERE id = 1", [])?;
         Ok(())
     }
 
@@ -203,8 +223,9 @@ mod tests {
         original
             .0
             .execute_batch(
-                "ALTER TABLE ui_state DROP COLUMN export_path;
-             PRAGMA user_version = 1;",
+                "ALTER TABLE ui_state DROP COLUMN welcome_seen;
+                 ALTER TABLE ui_state DROP COLUMN export_path;
+                 PRAGMA user_version = 1;",
             )
             .unwrap();
         drop(original);
@@ -216,17 +237,40 @@ mod tests {
             "Borrador anterior"
         );
         assert_eq!(migrated.export_path().unwrap(), None);
+        assert!(!migrated.welcome_seen().unwrap());
+        migrated.mark_welcome_seen().unwrap();
         migrated
             .save_export_path("/datos/Exportación de ChatGPT.zip")
             .unwrap();
         drop(migrated);
+        let reopened = Store::open(&path).unwrap();
+        assert!(reopened.welcome_seen().unwrap());
         assert_eq!(
-            Store::open(&path)
-                .unwrap()
-                .export_path()
-                .unwrap()
-                .as_deref(),
+            reopened.export_path().unwrap().as_deref(),
             Some("/datos/Exportación de ChatGPT.zip"),
+        );
+    }
+
+    #[test]
+    fn shows_the_welcome_after_upgrading_without_losing_the_export_path() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("demo.sqlite3");
+        let original = Store::open(&path).unwrap();
+        original.save_export_path("/datos/export.zip").unwrap();
+        original
+            .0
+            .execute_batch(
+                "ALTER TABLE ui_state DROP COLUMN welcome_seen;
+                 PRAGMA user_version = 2;",
+            )
+            .unwrap();
+        drop(original);
+
+        let reopened = Store::open(&path).unwrap();
+        assert!(!reopened.welcome_seen().unwrap());
+        assert_eq!(
+            reopened.export_path().unwrap().as_deref(),
+            Some("/datos/export.zip")
         );
     }
 

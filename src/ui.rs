@@ -9,9 +9,13 @@ use ratatui::{
 use crate::{
     app::{App, ChatPlace, Dialog, Focus, Form, Message, Row, Section},
     editor::Editor,
+    storage::Project,
 };
 
 const ACCENT: Color = Color::Cyan;
+const WELCOME: &str = "Consulta y busca tus conversaciones desde tu terminal, sin cambiar de ventana ni dejar el teclado.\n\n\
+                       Prueba Fijados, Proyectos y Chats con los datos de ejemplo. Para consultar tu historial de ChatGPT, pulsa Ctrl+O y abre el ZIP o JSON exportado.\n\n\
+                       El archivo se lee en tu equipo y en modo de solo lectura. Ctrl+S vuelve a leerlo; el CLI no descarga chats ni se conecta a tu cuenta.";
 pub const HELP: &str = "↑/↓  Moverse por la lista\n\
                     Enter  Abrir chat o confirmar\n\
                     Tab  Cambiar entre chats y borrador\n\
@@ -81,8 +85,8 @@ pub fn draw(frame: &mut Frame, app: &mut App, list_state: &mut ListState, syncin
             .wrap(Wrap { trim: true }),
         footer,
     );
-    if let Some(dialog) = &app.dialog {
-        overlay(frame, app, dialog, body);
+    if let Some(dialog) = &mut app.dialog {
+        overlay(frame, &app.projects, dialog, body);
     }
 }
 
@@ -247,7 +251,7 @@ fn append_messages<'a>(
     }
 }
 
-fn overlay(frame: &mut Frame, app: &App, dialog: &Dialog, body: Rect) {
+fn overlay(frame: &mut Frame, projects: &[Project], dialog: &mut Dialog, body: Rect) {
     let (title, height) = match dialog {
         Dialog::Form(form, _) => (
             match form {
@@ -261,9 +265,10 @@ fn overlay(frame: &mut Frame, app: &App, dialog: &Dialog, body: Rect) {
         Dialog::ExportPath(_) => (" Ruta de la exportación de ChatGPT (ZIP o JSON) ", 6),
         Dialog::Assign { .. } => (
             " Asignar chat ",
-            app.projects.len().saturating_add(4).min(16) as u16,
+            projects.len().saturating_add(4).min(16) as u16,
         ),
         Dialog::Help { .. } => (" Atajos ", 17),
+        Dialog::Welcome { .. } => (" Bienvenida a ChatGPT-Cli ", 18),
     };
     let width = body.width.saturating_sub(2).min(76);
     let height = body.height.min(height);
@@ -289,7 +294,7 @@ fn overlay(frame: &mut Frame, app: &App, dialog: &Dialog, body: Rect) {
         }
         Dialog::Assign { cursor, .. } => {
             let items =
-                std::iter::once("Sin proyecto").chain(app.projects.iter().map(|p| p.name.as_str()));
+                std::iter::once("Sin proyecto").chain(projects.iter().map(|p| p.name.as_str()));
             let mut state = ListState::default().with_selected(Some(*cursor));
             frame.render_stateful_widget(
                 List::new(items)
@@ -304,6 +309,15 @@ fn overlay(frame: &mut Frame, app: &App, dialog: &Dialog, body: Rect) {
             let lines: Vec<_> = HELP.lines().skip(*first).map(Line::from).collect();
             frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), content);
             "↑/↓ · Desplazar   Esc · Cerrar"
+        }
+        Dialog::Welcome { scroll } => {
+            let paragraph = Paragraph::new(WELCOME).wrap(Wrap { trim: true });
+            let max_scroll = paragraph
+                .line_count(content.width)
+                .saturating_sub(usize::from(content.height));
+            *scroll = usize::from(*scroll).min(max_scroll) as u16;
+            frame.render_widget(paragraph.scroll((*scroll, 0)), content);
+            "Enter / Esc · Continuar   ↑/↓ · Leer"
         }
     };
     frame.render_widget(

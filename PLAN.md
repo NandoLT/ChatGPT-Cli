@@ -116,3 +116,10 @@ El proyecto se encuentra en `~/Projects/ChatGPT-Cli`. El [README](README.md) exp
 - El usuario necesita consultar su historial personal de ChatGPT sin generar ni descargar manualmente un ZIP. La lectura local al arrancar y `Ctrl+S` son insuficientes para ese objetivo.
 - Revisada la documentación oficial de exportación, de la app de escritorio y de Sign in with ChatGPT. No se ha encontrado una interfaz pública para ordenar desde el CLI una exportación personal. Sign in with ChatGPT autoriza peticiones compatibles con el plan, pero excluye el historial de la cuenta.
 - La sincronización automática del historial personal queda bloqueada por la disponibilidad de una interfaz oficial; no se ha añadido una tarea programada.
+
+### 2026-12-08 — Bienvenida y revisión de exportadores
+
+- Mostrar una bienvenida persistente en el primer arranque, con el propósito de la TUI y los pasos para abrir un archivo local. La prueba con la exportación oficial queda pendiente de que llegue el ZIP del usuario.
+- Revisar los dos exportadores comunitarios por su código y formato de salida, sin usar sesiones personales.
+- Añadida la bienvenida. En Linux x86_64 pasaron formato, Clippy, ocho pruebas, compilación optimizada y una prueba en tmux con un ZIP sintético: bienvenida desplazable, cierre persistente e historial disponible al reabrir.
+- Revisados `brianjlacy/export-chatgpt` y `netr0m/chatgpt-exporter`. Ambos separan chats e índices de proyectos y dependen de la sesión web. La [hoja de ruta](docs/ROADMAP.md) recoge los formatos y los límites observados; sigue pendiente verificar los fijados y la compatibilidad con una exportación real.
